@@ -43,6 +43,7 @@
 #include "../../DesktopEditor/common/File.h"
 #include "../../DesktopEditor/common/Directory.h"
 
+#include <algorithm>
 #include <unordered_map>
 
 namespace DocFileFormat
@@ -983,9 +984,16 @@ namespace DocFileFormat
 	{
 		std::vector<CharacterPropertyExceptions*>* cpeList = new std::vector<CharacterPropertyExceptions*>();
 
-		for (size_t i = 0; i < AllChpxFkps->size(); ++i)
+		// Called once per paragraph: walking every FKP made a large .doc quadratic. The bin table (PlcBteChpx) is
+		// sorted by FC, so start at the first FKP that reaches fcMin and stop at the first that starts after both
+		// bounds (fcMax can be below fcMin when a paragraph spans pieces; the FKP holding fcMin still counts then).
+		const int fcLast = (std::max)(fcMin, fcMax);
+		std::vector<FormattedDiskPageCHPX*>::iterator it = std::lower_bound(AllChpxFkps->begin(), AllChpxFkps->end(), fcMin,
+			[](FormattedDiskPageCHPX* f, int fc) { return f->rgfc[f->rgfcSize - 1] < fc; });
+
+		for (; it != AllChpxFkps->end() && (*it)->rgfc[0] <= fcLast; ++it)
 		{
-			FormattedDiskPageCHPX *fkp = AllChpxFkps->at(i);
+			FormattedDiskPageCHPX *fkp = *it;
 
 // get the CHPX
 			for (unsigned int j = 0; j < fkp->grpchpxSize; ++j)
